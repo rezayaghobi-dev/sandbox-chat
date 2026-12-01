@@ -6,7 +6,7 @@ spec:
   accessModes: [ReadWriteOnce]
   resources:
     requests:
-      storage: 5Gi
+      storage: 40Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -32,8 +32,8 @@ spec:
             - {name: OLLAMA_MODELS, value: /data/models}
             - {name: OLLAMA_HOST, value: "0.0.0.0:11434"}
           resources:
-            requests: {cpu: 500m, memory: 1Gi}
-            limits: {cpu: "2", memory: 3Gi}
+            requests: {cpu: "2", memory: 16Gi}
+            limits: {cpu: "8", memory: 20Gi}
           readinessProbe:
             httpGet: {path: /, port: 11434}
           volumeMounts:
