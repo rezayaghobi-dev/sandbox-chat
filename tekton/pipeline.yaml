@@ -1,0 +1,67 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: chat-cicd
+spec:
+  params:
+    - name: GIT_URL
+    - name: REVISION
+      default: main
+    - name: MODEL
+      default: "qwen2.5:0.5b"
+  workspaces:
+    - name: shared
+  tasks:
+    - name: clone
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: git-clone}
+          - {name: namespace, value: openshift-pipelines}
+      workspaces:
+        - {name: output, workspace: shared}
+      params:
+        - {name: URL, value: $(params.GIT_URL)}
+        - {name: REVISION, value: $(params.REVISION)}
+    - name: build
+      runAfter: [clone]
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: buildah}
+          - {name: namespace, value: openshift-pipelines}
+      workspaces:
+        - {name: source, workspace: shared}
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/chat:latest
+    - name: deploy
+      runAfter: [build]
+      workspaces:
+        - {name: source, workspace: shared}
+      params:
+        - {name: MODEL, value: $(params.MODEL)}
+      taskSpec:
+        params:
+          - name: MODEL
+        workspaces:
+          - name: source
+        steps:
+          - name: apply
+            image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+            workingDir: $(workspaces.source.path)
+            env:
+              - {name: MODEL, value: $(params.MODEL)}
+              - {name: NS, value: $(context.taskRun.namespace)}
+            script: |
+              #!/bin/bash
+              set -euo pipefail
+              oc apply -f k8s/model.yaml
+              oc rollout status deployment/ollama --timeout=10m
+              oc exec deployment/ollama -- ollama pull "$MODEL"
+              IMG=image-registry.openshift-image-registry.svc:5000/$NS/chat:latest
+              sed -e "s|IMAGE_PLACEHOLDER|$IMG|" -e "s|MODEL_PLACEHOLDER|$MODEL|" k8s/chat.yaml | oc apply -f -
+              oc rollout restart deployment/chat
+              oc rollout status deployment/chat --timeout=5m

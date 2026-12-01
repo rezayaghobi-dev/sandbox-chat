@@ -1,0 +1,17 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: chat-cicd-
+spec:
+  pipelineRef:
+    name: chat-cicd
+  params:
+    - {name: GIT_URL, value: GIT_URL_PLACEHOLDER}
+  workspaces:
+    - name: shared
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi

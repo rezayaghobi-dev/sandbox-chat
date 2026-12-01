@@ -1,0 +1,58 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: chat-push
+spec:
+  params:
+    - {name: url, value: $(body.repository.clone_url)}
+    - {name: sha, value: $(body.after)}
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: chat-run
+spec:
+  params:
+    - name: url
+    - name: sha
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: chat-cicd-
+      spec:
+        pipelineRef:
+          name: chat-cicd
+        params:
+          - {name: GIT_URL, value: $(tt.params.url)}
+          - {name: REVISION, value: $(tt.params.sha)}
+        workspaces:
+          - name: shared
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 1Gi
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: chat
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: github-push
+      interceptors:
+        - ref: {name: github}
+          params:
+            - name: secretRef
+              value: {secretName: github-webhook, secretKey: token}
+            - {name: eventTypes, value: ["push"]}
+        - ref: {name: cel}
+          params:
+            - {name: filter, value: "body.ref == 'refs/heads/main'"}
+      bindings:
+        - ref: chat-push
+      template:
+        ref: chat-run
