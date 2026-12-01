@@ -9,7 +9,7 @@ PAGE = b"""<!doctype html><meta charset="utf-8"><title>Sandbox Chat</title>
 <style>body{font-family:sans-serif;max-width:700px;margin:auto;padding:1em}
 #log div{white-space:pre-wrap;padding:.6em;margin:.4em 0;border-radius:8px;background:#eee}
 #log .user{background:#d6e8ff}form{display:flex;gap:.5em}input{flex:1;padding:.6em}</style>
-<h2>Sandbox Chat</h2><div id="log"></div>
+<h2>Reza Chat v2</h2><div id="log"></div>
 <form id="f"><input id="q" autocomplete="off" placeholder="Ask something" required><button>Send</button></form>
 <script>
 const history=[];
